@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.yuzarsif.adminbackend.repository.AdminRepository">
+
+    <resultMap id="AdminUserMap" type="com.yuzarsif.adminbackend.dto.AdminUserDto">
+        <id property="id" column="id"/>
+        <result property="email" column="email"/>
+        <result property="firstName" column="first_name"/>
+        <result property="lastName" column="last_name"/>
+        <result property="gender" column="gender"/>
+        <result property="age" column="age"/>
+        <result property="membership" column="membership"/>
+        <result property="isBanned" column="is_banned"/>
+        <result property="isOnline" column="is_online"/>
+        <result property="createdDate" column="created_date"/>
+        <result property="lastOnline" column="last_online"/>
+        <result property="mainPhoto" column="main_photo"/>
+        <result property="role" column="role"/>
+    </resultMap>
+
+    <resultMap id="AdminReportMap" type="com.yuzarsif.adminbackend.dto.AdminReportDto">
+        <id property="id" column="id"/>
+        <result property="reportedByUserId" column="reported_by_user_id"/>
+        <result property="reportedByUserName" column="reported_by_user_name"/>
+        <result property="reportedUserId" column="reported_user_id"/>
+        <result property="reportedUserName" column="reported_user_name"/>
+        <result property="reportType" column="report_type"/>
+        <result property="isSolved" column="is_solved"/>
+        <result property="createdDate" column="created_date"/>
+    </resultMap>
+
+    <resultMap id="AdminStatsMap" type="com.yuzarsif.adminbackend.dto.AdminStatsDto">
+        <result property="totalUsers" column="total_users"/>
+        <result property="premiumUsers" column="premium_users"/>
+        <result property="bannedUsers" column="banned_users"/>
+        <result property="totalReports" column="total_reports"/>
+        <result property="openReports" column="open_reports"/>
+    </resultMap>
+
+    <select id="findAllUsers" resultMap="AdminUserMap">
+        SELECT
+            u.id, u.email, u.role, u.created_date,
+            ud.first_name, ud.last_name, ud.gender, ud.age,
+            ud.membership, ud.is_banned, ud.is_online,
+            ud.last_online, ud.main_photo
+        FROM users u
+        LEFT JOIN user_detail ud ON u.id = ud.id
+        WHERE u.role = 'ROLE_USER'
+        ORDER BY u.created_date DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAllUsers" resultType="long">
+        SELECT COUNT(*) FROM users WHERE role = 'ROLE_USER'
+    </select>
+
+    <update id="banUser">
+        UPDATE user_detail SET is_banned = #{banned} WHERE id = #{userId}
+    </update>
+
+    <select id="findAllReports" resultMap="AdminReportMap">
+        SELECT
+            r.id,
+            r.reported_by_user_id,
+            CONCAT(COALESCE(ud_by.first_name,''), ' ', COALESCE(ud_by.last_name,'')) AS reported_by_user_name,
+            r.reported_user_id,
+            CONCAT(COALESCE(ud_rep.first_name,''), ' ', COALESCE(ud_rep.last_name,'')) AS reported_user_name,
+            r.report_type,
+            r.is_solved,
+            r.created_date
+        FROM report r
+        LEFT JOIN user_detail ud_by ON r.reported_by_user_id = ud_by.id
+        LEFT JOIN user_detail ud_rep ON r.reported_user_id = ud_rep.id
+        ORDER BY r.is_solved ASC, r.created_date DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAllReports" resultType="long">
+        SELECT COUNT(*) FROM report
+    </select>
+
+    <update id="solveReport">
+        UPDATE report SET is_solved = TRUE, updated_date = NOW() WHERE id = #{reportId}
+    </update>
+
+    <select id="getStats" resultMap="AdminStatsMap">
+        SELECT
+            (SELECT COUNT(*) FROM users WHERE role = 'ROLE_USER') AS total_users,
+            (SELECT COUNT(*) FROM user_detail WHERE membership != 'FREE') AS premium_users,
+            (SELECT COUNT(*) FROM user_detail WHERE is_banned = TRUE) AS banned_users,
+            (SELECT COUNT(*) FROM report) AS total_reports,
+            (SELECT COUNT(*) FROM report WHERE is_solved = FALSE) AS open_reports
+    </select>
+
+    <select id="findPremiumUsers" resultMap="AdminUserMap">
+        SELECT
+            u.id, u.email, u.role, u.created_date,
+            ud.first_name, ud.last_name, ud.gender, ud.age,
+            ud.membership, ud.is_banned, ud.is_online,
+            ud.last_online, ud.main_photo
+        FROM users u
+        INNER JOIN user_detail ud ON u.id = ud.id
+        WHERE ud.membership != 'FREE'
+        ORDER BY u.created_date DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countPremiumUsers" resultType="long">
+        SELECT COUNT(*) FROM user_detail WHERE membership != 'FREE'
+    </select>
+
+</mapper>
